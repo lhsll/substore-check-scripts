@@ -38,6 +38,7 @@ async function operator(proxies = [], targetPlatform, env) {
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.3.1 Mobile/15E148 Safari/604.1'
   )
   const gptPrefix = $arguments.gpt_prefix ?? '[GPT] '
+  const showLatency = $arguments.show_latency === true || $arguments.show_latency === 'true'
   const gptMethod = $arguments.gpt_method || 'get'
   const gptUrl = $arguments.client === 'Android' ? `https://android.chat.openai.com` : `https://ios.chat.openai.com`
   const gptUa =
@@ -203,7 +204,7 @@ async function operator(proxies = [], targetPlatform, env) {
       if (!r || !r.latency) continue
       const item = {
         ...ProxyUtils.parse(JSON.stringify(proxy))[0],
-        name: `${$arguments.show_latency ? `[${r.latency}] ` : ''}${proxy.name}`,
+        name: `${showLatency ? `[${r.latency}] ` : ''}${proxy.name}`,
         _latency: r.latency,
       }
       if (r.gpt) {
@@ -213,7 +214,15 @@ async function operator(proxies = [], targetPlatform, env) {
       }
       out.push(item)
     }
-    return keepIncompatible ? [...out, ...incompatibleProxies] : out
+    let sorted = out
+    if ($arguments.sort_latency === 'true' || $arguments.sort_latency === true) {
+      sorted = [...out].sort((a, b) => {
+        const la = a._latency === undefined ? Infinity : Number(a._latency)
+        const lb = b._latency === undefined ? Infinity : Number(b._latency)
+        return la - lb
+      })
+    }
+    return keepIncompatible ? [...sorted, ...incompatibleProxies] : sorted
   }
 
   async function checkAvailability(proxy) {
