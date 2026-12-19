@@ -79,13 +79,18 @@ async function operator(proxies = [], targetPlatform, context) {
   $.info(`核心支持节点数: ${internalProxies.length}/${proxies.length}`)
   if (!internalProxies.length) return proxies
 
+  // 批量缓存：整次运行只写一次 scriptResourceCache
+  const cacheBatchKey = cacheEnabled ? `http-meta:gpt:batch:${url}` : undefined
+  const cacheBatch = cacheEnabled ? (cache.get(cacheBatchKey) || {}) : {}
+  let cacheDirty = false
+
   if (cacheEnabled) {
     try {
       let allCached = true
       for (var i = 0; i < internalProxies.length; i++) {
         const proxy = internalProxies[i]
         const id = getCacheId({ proxy, url })
-        const cached = cache.get(id)
+        const cached = cacheBatch[id]
         if (cached) {
           if (cached.gpt) {
             proxies[proxy._proxies_index].name = `${gptPrefix}${proxies[proxy._proxies_index].name}`
@@ -178,6 +183,8 @@ async function operator(proxies = [], targetPlatform, context) {
     $.error(e)
   }
 
+  if (cacheEnabled && cacheDirty) cache.set(cacheBatchKey, cacheBatch)
+
   return proxies
 
   async function check(proxy) {
@@ -186,7 +193,7 @@ async function operator(proxies = [], targetPlatform, context) {
     const id = cacheEnabled ? getCacheId({ proxy, url }) : undefined
     // $.info(`检测 ${id}`)
     try {
-      const cached = cache.get(id)
+      const cached = cacheEnabled ? cacheBatch[id] : undefined
       if (cacheEnabled && cached) {
         if (cached.gpt) {
           proxies[proxy._proxies_index].name = `${gptPrefix}${proxies[proxy._proxies_index].name}`
@@ -231,19 +238,19 @@ async function operator(proxies = [], targetPlatform, context) {
         proxies[proxy._proxies_index]._gpt_latency = latency
         if (cacheEnabled) {
           $.info(`[${proxy.name}] 设置成功缓存`)
-          cache.set(id, { gpt: true, gpt_latency: latency })
+          cacheBatch[id] = { gpt: true, gpt_latency: latency }; cacheDirty = true
         }
       } else {
         if (cacheEnabled) {
           $.info(`[${proxy.name}] 设置失败缓存`)
-          cache.set(id, {})
+          cacheBatch[id] = {}; cacheDirty = true
         }
       }
     } catch (e) {
       $.error(`[${proxy.name}] ${e.message ?? e}`)
       if (cacheEnabled) {
         $.info(`[${proxy.name}] 设置失败缓存`)
-        cache.set(id, {})
+        cacheBatch[id] = {}; cacheDirty = true
       }
     }
   }
