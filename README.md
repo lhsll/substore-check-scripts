@@ -23,5 +23,5 @@
 
 一次启动 http-meta（mihomo），在同一实例上对每个节点**并行**做测活 + GPT 检测（同一个 mixed 端口），比原来「测活一轮、GPT 一轮」省掉一次启动延时和一次 mihomo 启动：
 
-- 参数：`concurrency`（默认 16）、`http_meta_start_delay`（建议 3000）、`timeout`（3000）、`show_latency`、`status`、`keep_incompatible`、`url`、`client`、`gpt_prefix`、`parallel=true`（并行）、`cache=true`（批量缓存，整次只写一次 scriptResourceCache）
+- 参数：`concurrency`（默认 16）、`http_meta_start_delay`（建议 3000）、`timeout`（3000）、`show_latency`、`status`、`keep_incompatible`、`url`、`client`、`gpt_prefix`、`parallel=true`（并行）、`cache=true`（批量缓存，整次只写一次 scriptResourceCache）、`sort_latency=true`（按延迟升序排列）、`show_latency=false`（不在节点名前加 `[延迟] `，延迟只写入 `_latency` 字段）
 - N1 实测：mihomo 202 节点冷启动 **34 秒**（原 72 秒），命中缓存 2 秒；通过节点数与原两支脚本持平（约 155–160）
