@@ -110,6 +110,11 @@ async function operator(proxies = [], targetPlatform, env) {
   $.info(`核心支持节点数: ${internalProxies.length}/${proxies.length}`)
   if (!internalProxies.length) return proxies
 
+  // 批量缓存：整次运行只写一次 scriptResourceCache，避免每个节点都重写 root.json
+  const cacheBatchKey = cacheEnabled ? `http-meta:availability:batch:${url}:${method}:${validStatus}` : undefined
+  const cacheBatch = cacheEnabled ? (cache.get(cacheBatchKey) || {}) : {}
+  let cacheDirty = false
+
   const http_meta_timeout = http_meta_start_delay + internalProxies.length * http_meta_proxy_timeout
 
   let http_meta_pid
@@ -196,6 +201,8 @@ async function operator(proxies = [], targetPlatform, env) {
     })
   }
 
+  if (cacheEnabled && cacheDirty) cache.set(cacheBatchKey, cacheBatch)
+
   return keepIncompatible ? [...validProxies, ...incompatibleProxies] : validProxies
 
   async function check(proxy) {
@@ -210,7 +217,7 @@ async function operator(proxies = [], targetPlatform, env) {
       : undefined
     // $.info(`检测 ${id}`)
     try {
-      const cached = cache.get(id)
+      const cached = cacheEnabled ? cacheBatch[id] : undefined
       if (cacheEnabled && cached) {
         if (cached.latency) {
           validProxies.push({
@@ -251,12 +258,12 @@ async function operator(proxies = [], targetPlatform, env) {
         })
         if (cacheEnabled) {
           $.info(`[${proxy.name}] 设置成功缓存`)
-          cache.set(id, { latency })
+          cacheBatch[id] = { latency }; cacheDirty = true
         }
       } else {
         if (cacheEnabled) {
           $.info(`[${proxy.name}] 设置失败缓存`)
-          cache.set(id, {})
+          cacheBatch[id] = {}; cacheDirty = true
         }
         failedProxies.push(proxy)
       }
@@ -264,7 +271,7 @@ async function operator(proxies = [], targetPlatform, env) {
       $.error(`[${proxy.name}] ${e.message ?? e}`)
       if (cacheEnabled) {
         $.info(`[${proxy.name}] 设置失败缓存`)
-        cache.set(id, {})
+        cacheBatch[id] = {}; cacheDirty = true
       }
       failedProxies.push(proxy)
     }
