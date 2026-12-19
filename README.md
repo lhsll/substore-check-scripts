@@ -18,3 +18,10 @@
 - Docker 版用 `-http-meta` 镜像（`xream/sub-store:<版本>-http-meta`），http-meta 默认监听 `127.0.0.1:9876`；
 - 参数建议：`http_meta_start_delay=8000`（多个订阅并发起 mihomo，3s 不够）、`timeout=3000`（节点测试 1s 太紧）；
 - 月之暗面的 `*.private.nowhere-backend.xyz` 域名需要在 http-meta 的 `tpl.yaml` 里配好 `proxy-server-nameserver` / `nameserver-policy`（指向私有 DoH），否则全 timeout。
+
+## 合并版：http_meta_combined.js
+
+一次启动 http-meta（mihomo），在同一实例上对每个节点**并行**做测活 + GPT 检测（同一个 mixed 端口），比原来「测活一轮、GPT 一轮」省掉一次启动延时和一次 mihomo 启动：
+
+- 参数：`concurrency`（默认 16）、`http_meta_start_delay`（建议 3000）、`timeout`（3000）、`show_latency`、`status`、`keep_incompatible`、`url`、`client`、`gpt_prefix`、`parallel=true`（并行）、`cache=true`（批量缓存，整次只写一次 scriptResourceCache）
+- N1 实测：mihomo 202 节点冷启动 **34 秒**（原 72 秒），命中缓存 2 秒；通过节点数与原两支脚本持平（约 155–160）
